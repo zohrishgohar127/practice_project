@@ -6,6 +6,18 @@ from sqlalchemy import pool
 from alembic import context
 from models import Base
 
+from dotenv import load_dotenv
+import os
+
+load_dotenv()  # Load the .env file
+
+DATABASE_URL = os.getenv("DATABASE_URL")
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
+GPT_MODEL = os.getenv("GPT_MODEL")
+GPT_TEMPERATURE = float(os.getenv("GPT_TEMPERATURE"))
+GPT_MAX_TOKENS = int(os.getenv("GPT_MAX_TOKENS"))
+
+
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config

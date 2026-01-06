@@ -70,7 +70,8 @@ class Movieclass:
                 "oscar_nominated": movie.oscar_nominated,
                 "production_id": movie.production_id,
                 "release_year": movie.release_year,
-                "actor_id": actor_ids})
+                "actor_id": actor_ids,
+                "message":None})
 
         return result
 
@@ -89,10 +90,13 @@ class Movieclass:
             "oscar_nominated":movie.oscar_nominated,
             "production_id":movie.production_id,
             "release_year":movie.release_year,
-            "actor_id":actor_ids}
+            "actor_id":actor_ids,
+            "message":None}
 
     def movies_havingActore40_nationalityUSA(self,db:Session):
         movact=get_movieActorNatonality(db)
         if not movact:
             raise HTTPException(status_code=404, detail="no movie found having actor age less than 40 and having nationality USA")
         return movact
+    
+    

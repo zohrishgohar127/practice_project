@@ -1,7 +1,12 @@
 
 from sqlalchemy.orm import declarative_base,relationship
-from sqlalchemy import Column,Integer,String,Date,JSON,Boolean,Table,ForeignKey,DATE
+from sqlalchemy import Column,Integer,String,Date,JSON,Boolean,Table,ForeignKey,DATE,DateTime,Text
+from sqlalchemy.sql import func
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import UUID
+import uuid
 Base=declarative_base()
+
 
 movie_actor=Table("movie_actor",Base.metadata,Column("movie_id",Integer,ForeignKey("movies.movie_id"),primary_key=True),
                   Column("actor_id",Integer,ForeignKey("actors.actor_id"),primary_key=True))
@@ -13,11 +18,6 @@ class SignUP(Base):
     password=Column(String,nullable=False)
     Date=Column(DATE,nullable=False)
     user_session=Column(Boolean,default=False,nullable=False)
-    
-
-    
-
-    
 
 class Nationality(Base):
     __tablename__="nationality"
@@ -71,6 +71,23 @@ class Movie(Base):
     
     
     
+class ChatSession(Base):
+    __tablename__ = "chat_sessions"
+    session_id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, unique=True, nullable=False)
+    # session_id = Column(Integer, primary_key=True)
+    signup_id = Column(Integer, nullable=False)
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    
+    
 
-    
-    
+class ChatMessage(Base):
+    __tablename__ = "chat_messages"
+
+    id = Column(Integer, primary_key=True)
+    session_id = Column(UUID(as_uuid=True), ForeignKey("chat_sessions.session_id", ondelete="CASCADE"), nullable=False)
+    # session_id = Column(Integer,ForeignKey("chat_sessions.session_id", ondelete="CASCADE"),nullable=False)
+    # role = Column(String, nullable=False)  
+    # content = Column(Text, nullable=False)
+    mssg = Column(JSONB, nullable=False) 
+    created_at = Column(DateTime(timezone=True), server_default=func.now())

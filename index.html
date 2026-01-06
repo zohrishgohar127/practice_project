@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Movie Assistant</title>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        
+        body {
+            font-family: 'Roboto', Arial, sans-serif;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        .page { display: none; height: 100vh; }
+        .page.active { display: flex; }
+
+        /* Welcome Page Styles */
+        #welcome-page {
+            background: linear-gradient(135deg, #e0f0ff 0%, #f8fbff 100%);
+            justify-content: center;
+            align-items: center;
+        }
+
+        .welcome-container {
+            text-align: center;
+            background: white;
+            padding: 50px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        .welcome-container h1 { 
+            margin-bottom: 30px; 
+            color: #1E3A8A; 
+        }
+
+        .welcome-container button {
+            padding: 15px 30px;
+            margin: 10px;
+            border: none;
+            border-radius: 25px;
+            background-color: #3B82F6;
+            color: white;
+            font-size: 16px;
+            cursor: pointer;
+            transition: 0.3s;
+            font-weight: 500;
+        }
+
+        .welcome-container button:hover { 
+            background-color: #0056b3; 
+            transform: scale(1.05);
+        }
+
+        /* Form Styles (SignUp & SignIn) */
+        #signup-page, #signin-page {
+            background: linear-gradient(135deg, #e0f0ff 0%, #f8fbff 100%);
+            justify-content: center;
+            align-items: center;
+        }
+
+        .form-container {
+            background: #ffffff;
+            padding: 40px 50px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
+        }
+
+        .form-container h2 {
+            margin-bottom: 30px;
+            color: #000000;
+        }
+
+        .form-container input {
+            display: block;
+            width: 100%;
+            padding: 12px 15px;
+            margin: 12px 0;
+            border-radius: 25px;
+            border: 1px solid #ccc;
+            font-size: 16px;
+            outline: none;
+        }
+
+        .form-container button {
+            width: 100%;
+            padding: 12px;
+            background: #3B82F6;
+            color: white;
+            border: none;
+            border-radius: 25px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 10px;
+            transition: 0.3s;
+        }
+
+        .form-container button:hover {
+            background: #0056b3;
+        }
+
+        .error, .message {
+            color: red;
+            margin-top: 10px;
+            min-height: 20px;
+        }
+
+        .message.success {
+            color: green;
+        }
+
+        .auth-link {
+            margin-top: 15px;
+            text-align: center;
+        }
+
+        .auth-link a {
+            color: #1E3A8A;
+            text-decoration: none;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .auth-link a:hover {
+            color: #3B82F6;
+        }
+
+        /* Chat Page Styles */
+        #chat-page {
+            flex-direction: column;
+            background: linear-gradient(135deg, #e0f0ff 0%, #f8fbff 100%);
+        }
+
+        header {
+            background: #1E3A8A;
+            color: #fff;
+            text-align: center;
+            padding: 20px;
+            font-size: 26px;
+            font-weight: 500;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            position: relative;
+        }
+
+        #logout-btn {
+            position: absolute;
+            right: 20px;
+            top: 20px;
+            background: #fff;
+            color: #1E3A8A;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+
+        #logout-btn:hover {
+            background: #f0f0f0;
+        }
+
+        #chat-box {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .message-bubble {
+            max-width: 70%;
+            padding: 14px 18px;
+            border-radius: 20px;
+            word-wrap: break-word;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            animation: fadeIn 0.3s ease;
+            font-size: 15px;
+        }
+
+        .user-msg {
+            background: #3B82F6;
+            color: #fff;
+            align-self: flex-end;
+            border-bottom-right-radius: 0;
+        }
+
+        .ai-msg {
+            background: #ffffff;
+            color: #1E3A8A;
+            align-self: flex-start;
+            border-bottom-left-radius: 0;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        footer {
+            display: flex;
+            padding: 15px;
+            background: #fff;
+            box-shadow: 0 -2px 6px rgba(0,0,0,0.1);
+            gap: 10px;
+        }
+
+        footer input {
+            flex: 1;
+            padding: 12px 15px;
+            border-radius: 25px;
+            border: 1px solid #ccc;
+            font-size: 16px;
+            outline: none;
+            background: #fff;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        footer button {
+            padding: 12px 20px;
+            border-radius: 25px;
+            border: none;
+            background: #1E3A8A;
+            color: #fff;
+            font-weight: 500;
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        footer button:hover {
+            transform: scale(1.05);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px);}
+            to { opacity: 1; transform: translateY(0);}
+        }
+
+        #chat-box::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        #chat-box::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        #chat-box::-webkit-scrollbar-thumb {
+            background: rgba(0,0,0,0.2);
+            border-radius: 4px;
+        }
+
+        @media (max-width: 450px) {
+            .form-container {
+                padding: 30px 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Welcome Page -->
+    <div id="welcome-page" class="page active">
+        <div class="welcome-container">
+            <h1>🎬 Welcome to Movie Assistant</h1>
+            <button onclick="showPage('signup')">Sign Up</button>
+            <button onclick="showPage('signin')">Sign In</button>
+        </div>
+    </div>
+
+    <!-- Sign Up Page -->
+    <div id="signup-page" class="page">
+        <div class="form-container">
+            <h2>Sign Up</h2>
+            <input type="text" id="signup-username" placeholder="Username" />
+            <input type="email" id="signup-email" placeholder="Email" />
+            <input type="password" id="signup-password" placeholder="Password" />
+            <input type="date" id="signup-date" placeholder="Date of Birth" />
+            <div class="message" id="signup-message"></div>
+            <button onclick="signUp()">Sign Up</button>
+            <div class="auth-link">
+                Already have an account? <a onclick="showPage('signin')">Sign In</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sign In Page -->
+    <div id="signin-page" class="page">
+        <div class="form-container">
+            <h2>Sign In</h2>
+            <input type="text" id="signin-email" placeholder="Email" />
+            <input type="password" id="signin-password" placeholder="Password" />
+            <div class="error" id="signin-error"></div>
+            <button onclick="signIn()">Sign In</button>
+            <div class="auth-link">
+                Don't have an account? <a onclick="showPage('signup')">Sign Up</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Chat Page -->
+    <div id="chat-page" class="page">
+        <header>
+            🎬 Movie Assistant Chat
+            <button id="logout-btn">Logout</button>
+        </header>
+        <div id="chat-box"></div>
+        <footer>
+            <input type="text" id="user-message" placeholder="Ask me anything about movies..." />
+            <button onclick="sendMessage()">Send</button>
+        </footer>
+    </div>
+
+    <script>
+        let currentPage = 'welcome';
+        let sessionId = null;
+        let userEmail = null;
+
+        // Page Navigation
+        function showPage(pageName) {
+            document.querySelectorAll('.page').forEach(page => page.classList.remove('active'));
+            document.getElementById(pageName + '-page').classList.add('active');
+            currentPage = pageName;
+        }
+
+        // Sign Up Function
+        async function signUp() {
+            const username = document.getElementById("signup-username").value.trim();
+            const email = document.getElementById("signup-email").value.trim();
+            const password = document.getElementById("signup-password").value.trim();
+            const date = document.getElementById("signup-date").value;
+            const messageDiv = document.getElementById("signup-message");
+
+            messageDiv.textContent = "";
+            messageDiv.className = "message";
+
+            if(!username || !email || !password || !date) {
+                messageDiv.textContent = "All fields are required";
+                return;
+            }
+
+            const payload = { user_name: username, email, password, Date: date };
+
+            try {
+                const response = await fetch("http://127.0.0.1:8001/SignUP", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    messageDiv.className = "message success";
+                    messageDiv.textContent = "Sign Up Successful! Redirecting to Sign In...";
+                    setTimeout(() => showPage('signin'), 2000);
+                } else {
+                    messageDiv.textContent = data.detail || data.message || "Sign up failed";
+                }
+            } catch (err) {
+                messageDiv.textContent = "Error connecting to server!";
+                console.error(err);
+            }
+        }
+
+        // Sign In Function
+        async function signIn() {
+            const email = document.getElementById("signin-email").value.trim();
+            const password = document.getElementById("signin-password").value.trim();
+            const errorDiv = document.getElementById("signin-error");
+            errorDiv.textContent = "";
+
+            if(!email || !password){
+                errorDiv.textContent = "Email and password are required";
+                return;
+            }
+
+            try {
+                const res = await fetch("http://127.0.0.1:8001/SignIN", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ email, password })
+                });
+
+                const data = await res.json();
+
+                // Check if the response is NOT ok (status code is not 2xx)
+                if (!res.ok) {
+                    errorDiv.textContent = data.message || data.detail || "Invalid email or password";
+                    return;
+                }
+
+                // Check for error messages (your backend returns {"message": "..."} for all cases)
+                if (data.message && data.message !== "login successfully") {
+                    // Skip "user signed in already" message
+                    if (data.message === "user signed in already") {
+                        // Allow login anyway
+                        userEmail = email;
+                        if(data.session_id){
+                            sessionId = data.session_id;
+                        }
+                        showPage('chat');
+                        loadChatHistory();
+                        return;
+                    }
+                    errorDiv.textContent = data.message;
+                    return;
+                }
+
+                // Success - only proceed if message is "login successfully"
+                if (data.message === "login successfully") {
+                    userEmail = email;
+                    if(data.session_id){
+                        sessionId = data.session_id;
+                    }
+
+                    showPage('chat');
+                    loadChatHistory();
+                } else {
+                    errorDiv.textContent = "Login failed. Please try again.";
+                }
+
+            } catch (err) {
+                errorDiv.textContent = "Server error: " + err.message;
+            }
+        }
+
+        // Chat Functions
+        const chatBox = document.getElementById("chat-box");
+
+        function addMessage(sender, text) {
+            const msgDiv = document.createElement("div");
+            msgDiv.classList.add("message-bubble", sender === "user" ? "user-msg" : "ai-msg");
+            msgDiv.textContent = text;
+            chatBox.appendChild(msgDiv);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        async function loadChatHistory() {
+            if(!userEmail) return;
+            
+            try {
+                const res = await fetch(`http://127.0.0.1:8001/chat/history/${userEmail}`);
+                const data = await res.json();
+                
+                if(data.messages && data.messages.length > 0){
+                    sessionId = data.session_id || sessionId;
+                    data.messages.forEach(msg => {
+                        addMessage(msg.role === "user" ? "user" : "ai", msg.content);
+                    });
+                }
+            } catch(err) {
+                console.error("Error loading chat history:", err);
+            }
+        }
+
+        async function startChat(message) {
+            const res = await fetch("http://127.0.0.1:8001/start_chat", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({email: userEmail, message})
+            });
+
+            const data = await res.json();
+            if(data.success) {
+                sessionId = data.session_id;
+                addMessage("ai", data.reply);
+            } else {
+                alert("Error: " + (data.detail || data.error));
+            }
+        }
+
+        async function continueChat(message) {
+            if(!sessionId) return startChat(message);
+
+            const res = await fetch("http://127.0.0.1:8001/continue_chat", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({email: userEmail, session_id: sessionId, message})
+            });
+
+            const data = await res.json();
+            if(data.success) {
+                addMessage("ai", data.reply);
+            } else {
+                alert("Error: " + (data.detail || data.error));
+            }
+        }
+
+        function sendMessage() {
+            const input = document.getElementById("user-message");
+            const message = input.value.trim();
+            if(!message) return;
+
+            addMessage("user", message);
+            input.value = "";
+
+            if(sessionId) {
+                continueChat(message);
+            } else {
+                startChat(message);
+            }
+        }
+
+        // Logout Function
+        document.getElementById("logout-btn").addEventListener("click", async () => {
+            if(userEmail){
+                try {
+                    // Try with /Logout (capital L) - adjust this to match your backend route
+                    const response = await fetch("http://127.0.0.1:8001/Logout", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ email: userEmail })
+                    });
+
+                    const data = await response.json();
+                    
+                    if(response.ok) {
+                        console.log("Logout successful:", data.message);
+                    } else {
+                        console.error("Logout failed:", data.message || data.detail);
+                        alert("Logout failed: " + (data.message || data.detail));
+                    }
+                } catch(err) {
+                    console.error("Logout API error:", err);
+                    alert("Error during logout: " + err.message);
+                }
+            }
+
+            // Clear local data and return to welcome page
+            sessionId = null;
+            userEmail = null;
+            chatBox.innerHTML = "";
+            
+            // Clear input fields
+            document.getElementById("signin-email").value = "";
+            document.getElementById("signin-password").value = "";
+            document.getElementById("signin-error").textContent = "";
+            
+            showPage('welcome');
+        });
+
+        // Enter key support for inputs
+        document.getElementById("user-message").addEventListener("keypress", (e) => {
+            if(e.key === "Enter") sendMessage();
+        });
+
+        document.getElementById("signin-password").addEventListener("keypress", (e) => {
+            if(e.key === "Enter") signIn();
+        });
+
+        document.getElementById("signup-date").addEventListener("keypress", (e) => {
+            if(e.key === "Enter") signUp();
+        });
+    </script>
+</body>
+</html>
