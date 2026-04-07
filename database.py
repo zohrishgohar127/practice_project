@@ -6,9 +6,8 @@ from typing import List
 from datetime import date
 from pydantic import EmailStr
 from typing import Optional
-
-DATABASE_URL = "postgresql+psycopg://postgres:zohrish@localhost:5432/moviedatabase"
-
+DATABASE_URL ="postgresql://postgres:zohrish@localhost:5432/moviedatabase"
+# DATABASE_URL = "postgresql://neondb_owner:npg_kcIXYHGS87dZ@ep-spring-silence-ai0bb99h-pooler.c-4.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
 engine=create_engine(DATABASE_URL)
 SessionLocal=sessionmaker(autocommit=False,autoflush=False,bind=engine)
 
@@ -22,7 +21,7 @@ def get_db():
     finally:
         db.close()
 
-def Add_SignUP(db:Session,user_name:str, email:EmailStr,password:str,Date:date):
+def Add_SignUP(db:Session,user_name:str, email:EmailStr,password:str,role:str,Date:date):
     existing_username=db.query(SignUP).filter(SignUP.user_name==user_name).first()
     existing_email=db.query(SignUP).filter(SignUP.email==email).first()
     if existing_username and existing_email:
@@ -44,7 +43,7 @@ def Add_SignUP(db:Session,user_name:str, email:EmailStr,password:str,Date:date):
         "Date": None}
     
     
-    signup=SignUP(user_name=user_name, email=email, password=password, Date=Date)
+    signup=SignUP(user_name=user_name, email=email, password=password,role=role, Date=Date)
     db.add(signup)
     db.commit()
     db.refresh(signup)
@@ -53,6 +52,7 @@ def Add_SignUP(db:Session,user_name:str, email:EmailStr,password:str,Date:date):
         "user_name":signup.user_name,
         "email":signup.email,
         "password":signup.password,
+        "role":signup.role,
         "Date":signup.Date 
     }
     
@@ -68,18 +68,26 @@ def Add_SignUP(db:Session,user_name:str, email:EmailStr,password:str,Date:date):
 #     user.user_session = True
 #     db.commit()
 #     return {"message": "login successfully","signup_id": user.sigup_id }
-
+from utils import create_access_token,create_refresh_token,verify_hash_password
 def Add_SignIN(db: Session, email: str, password: str):
     user = db.query(SignUP).filter(SignUP.email == email).first()
     if not user:
         return {"message": "invalid email"}
-    if user.password != password:
-        return {"message": "invalid password"}
+    # if user.password != password:
+    #     return {"message": "invalid password"}
+    if not verify_hash_password(password,user.password):
+        return{"message":"invalid password"}
     if user.user_session:
         return{"message":"user signed in already"}
     user.user_session = True
     db.commit()
-    return {"message": "login successfully", "signup_id": user.sigup_id}
+    token_data={"username":user.user_name,"signup_id":user.sigup_id}
+    access_token=create_access_token(token_data)
+    refresh_token=create_refresh_token(token_data)
+    return {"message": "login successfully",
+            "signup_id": user.sigup_id,
+            "access_token":access_token,
+            "refresh_token":refresh_token}
 
 
 # def Add_Logout(db:Session,signup_id:int):
@@ -93,17 +101,14 @@ def Add_SignIN(db: Session, email: str, password: str):
 #     db.commit()
 #     return{"message":"logout successfully"}
 def Add_Logout(db: Session, email: str):
-    # Find user by email
     user = db.query(SignUP).filter(SignUP.email == email).first()
     
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     
-    # Check if user is already logged out
     if not user.user_session:
         return {"message": "User is not logged in"}
     
-    # Log out the user
     user.user_session = False
     db.commit()
     

@@ -14,8 +14,8 @@ load_dotenv()  # Load the .env file
 DATABASE_URL = os.getenv("DATABASE_URL")
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 GPT_MODEL = os.getenv("GPT_MODEL")
-GPT_TEMPERATURE = float(os.getenv("GPT_TEMPERATURE"))
-GPT_MAX_TOKENS = int(os.getenv("GPT_MAX_TOKENS"))
+GPT_TEMPERATURE = float(os.getenv("GPT_TEMPERATURE", 0.7))
+GPT_MAX_TOKENS = int(os.getenv("GPT_MAX_TOKENS",3000))
 
 
 # this is the Alembic Config object, which provides

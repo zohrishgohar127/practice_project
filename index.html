@@ -368,76 +368,55 @@
 
         // Sign In Function
         async function signIn() {
-            const email = document.getElementById("signin-email").value.trim();
-            const password = document.getElementById("signin-password").value.trim();
-            const errorDiv = document.getElementById("signin-error");
-            errorDiv.textContent = "";
+    const email = document.getElementById("signin-email").value.trim();
+    const password = document.getElementById("signin-password").value.trim();
+    const errorDiv = document.getElementById("signin-error");
+    errorDiv.textContent = "";
 
-            if(!email || !password){
-                errorDiv.textContent = "Email and password are required";
-                return;
-            }
+    if (!email || !password) {
+        errorDiv.textContent = "Email and password are required";
+        return;
+    }
 
-            try {
-                const res = await fetch("http://127.0.0.1:8001/SignIN", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ email, password })
-                });
+    // ✅ OAuth2 form data
+    const formData = new URLSearchParams();
+    formData.append("username", email);
+    formData.append("password", password);
 
-                const data = await res.json();
+    try {
+        const res = await fetch("http://127.0.0.1:8001/SignIN", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/x-www-form-urlencoded"
+            },
+            body: formData
+        });
 
-                // Check if the response is NOT ok (status code is not 2xx)
-                if (!res.ok) {
-                    errorDiv.textContent = data.message || data.detail || "Invalid email or password";
-                    return;
-                }
+        const data = await res.json();
 
-                // Check for error messages (your backend returns {"message": "..."} for all cases)
-                if (data.message && data.message !== "login successfully") {
-                    // Skip "user signed in already" message
-                    if (data.message === "user signed in already") {
-                        // Allow login anyway
-                        userEmail = email;
-                        if(data.session_id){
-                            sessionId = data.session_id;
-                        }
-                        showPage('chat');
-                        loadChatHistory();
-                        return;
-                    }
-                    errorDiv.textContent = data.message;
-                    return;
-                }
-
-                // Success - only proceed if message is "login successfully"
-                if (data.message === "login successfully") {
-                    userEmail = email;
-                    if(data.session_id){
-                        sessionId = data.session_id;
-                    }
-
-                    showPage('chat');
-                    loadChatHistory();
-                } else {
-                    errorDiv.textContent = "Login failed. Please try again.";
-                }
-
-            } catch (err) {
-                errorDiv.textContent = "Server error: " + err.message;
-            }
+        if (!res.ok) {
+            errorDiv.textContent = data.detail || "Invalid email or password";
+            return;
         }
 
-        // Chat Functions
-        const chatBox = document.getElementById("chat-box");
+        userEmail = email;
 
-        function addMessage(sender, text) {
-            const msgDiv = document.createElement("div");
-            msgDiv.classList.add("message-bubble", sender === "user" ? "user-msg" : "ai-msg");
-            msgDiv.textContent = text;
-            chatBox.appendChild(msgDiv);
-            chatBox.scrollTop = chatBox.scrollHeight;
+// ✅ Make sure sessionId is set if backend returns it
+        if (data.session_id) {
+            sessionId = data.session_id;
+        } else {
+            console.warn("Backend did not return session_id");
         }
+
+        // Go to chat page and load history
+        showPage("chat");
+        loadChatHistory();
+
+
+    } catch (err) {
+        errorDiv.textContent = "Server error: " + err.message;
+    }
+}
 
         async function loadChatHistory() {
             if(!userEmail) return;
@@ -458,37 +437,61 @@
         }
 
         async function startChat(message) {
+            if (!sessionId) {
+                alert("You are not logged in");
+                return;
+            }
+
             const res = await fetch("http://127.0.0.1:8001/start_chat", {
                 method: "POST",
                 headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({email: userEmail, message})
+                body: JSON.stringify({ email: userEmail, session_id: sessionId, message })
+
             });
 
             const data = await res.json();
-            if(data.success) {
-                sessionId = data.session_id;
+
+            if (data.reply) {
                 addMessage("ai", data.reply);
             } else {
-                alert("Error: " + (data.detail || data.error));
+                alert("Error: " + (data.detail || "No reply from server"));
             }
         }
 
+
+
         async function continueChat(message) {
-            if(!sessionId) return startChat(message);
+            if (!sessionId) return startChat(message);
 
             const res = await fetch("http://127.0.0.1:8001/continue_chat", {
                 method: "POST",
                 headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({email: userEmail, session_id: sessionId, message})
+                body: JSON.stringify({email: userEmail,session_id: sessionId,message})
             });
 
             const data = await res.json();
-            if(data.success) {
+
+            // ✅ FIX HERE
+            if (data.reply) {
                 addMessage("ai", data.reply);
             } else {
-                alert("Error: " + (data.detail || data.error));
+                alert("Error: " + (data.detail || "No reply from server"));
             }
         }
+        function addMessage(role, text) {
+            const chatBox = document.getElementById("chat-box");
+            const msgDiv = document.createElement("div");
+
+            msgDiv.classList.add("message-bubble");
+            msgDiv.classList.add(role === "user" ? "user-msg" : "ai-msg");
+
+            msgDiv.textContent = text;
+            chatBox.appendChild(msgDiv);
+
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+
 
         function sendMessage() {
             const input = document.getElementById("user-message");

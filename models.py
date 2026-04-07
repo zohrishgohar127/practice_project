@@ -18,6 +18,7 @@ class SignUP(Base):
     password=Column(String,nullable=False)
     Date=Column(DATE,nullable=False)
     user_session=Column(Boolean,default=False,nullable=False)
+    role=Column(String,nullable=False,default="user")
 
 class Nationality(Base):
     __tablename__="nationality"

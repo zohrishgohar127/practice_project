@@ -19,6 +19,7 @@ from database import get_db,get_movie,get_movie_byID,get_actors_above_50,get_All
 from context import movie_context
 from models import ChatSession,ChatMessage
 from gpt import call_openai_api
+from utils import user_check,admin_check,user_check
 
 app = FastAPI(
     title="Movie Ticket Booking API",
@@ -122,6 +123,7 @@ class SignUPRequest(BaseModel):
     user_name:str
     email:EmailStr
     password:str
+    role:str
     Date:date
     
 class SignUPResponse(BaseModel):
@@ -135,6 +137,7 @@ class SignUPResponseAdd(BaseModel):
     user_name: Optional[str] = None
     email: Optional[str] = None
     password: Optional[str] = None
+    role:Optional[str]=None
     Date: Optional[date] = None
     
 class SignINRequest(BaseModel):
@@ -153,6 +156,13 @@ class SignINRequest(BaseModel):
 
 class SignINResponse(BaseModel):
     message:str
+    signup_id: int
+    access_token: str
+    refresh_token: str
+    
+class User(BaseModel):
+    signup_id: int
+    username: str
     
 class LogoutRequest(BaseModel):
     # signup_id:int
@@ -242,17 +252,39 @@ class updateActorRequest(BaseModel):
 def SignUp(req:SignUPRequest,db:Session=Depends(get_db)):
     return signUp_object.add_Signup_Info(db,req)
 
-@app.post("/SignIN",response_model=SignINResponse)
-def SignIn(req:SignINRequest,db:Session=Depends(get_db)):
-    return signUp_object.add_Signin_Info(db,req)
+# @app.post("/SignIN",response_model=SignINResponse)
+# def SignIn(req:SignINRequest,db:Session=Depends(get_db)):
+#     return signUp_object.add_Signin_Info(db,req)
+
+from fastapi.security import OAuth2PasswordRequestForm
+from utils import verify_hash_password,create_access_token
+class Token(BaseModel):
+    access_token: str
+    token_type: str
+
+@app.post("/SignIN", response_model=Token)
+def sign_in(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+    user = db.query(SignUP).filter(SignUP.email == form_data.username).first()
+    if not user or not verify_hash_password(form_data.password, user.password):
+        raise HTTPException(status_code=400, detail="Incorrect email or password")
+    user.user_session = True
+    db.commit() 
+    access_token = create_access_token({"signup_id": user.sigup_id, "role":user.role})
+    return {"access_token": access_token, "token_type": "bearer"}
+
+
 
 @app.post("/Logout",response_model=LogoutResponse)
 def Logout(req:LogoutRequest,db:Session=Depends(get_db)):
     return signUp_object.add_Logout_Info(db,req)
     
 
+# @app.post("/add_movies",response_model=MovieResponse)
+# def add_movies(signup_id:int,req:MovieRequest, db:Session=Depends(get_db),check_user:SignUp=Depends(check_signed_in),user: User = Depends(get_user)):
+#     return movie_obj.add_movie_func(db, req)
+
 @app.post("/add_movies",response_model=MovieResponse)
-def add_movies(signup_id:int,req:MovieRequest, db:Session=Depends(get_db),check_user:SignUp=Depends(check_signed_in)):
+def add_movies(req:MovieRequest, db:Session=Depends(get_db),user:dict=Depends(admin_check)):
     return movie_obj.add_movie_func(db, req)
 
 
@@ -284,10 +316,16 @@ def add_movies(signup_id:int,req:MovieRequest, db:Session=Depends(get_db),check_
 #     return result
 
 #Query(...) tell that this parameters comes from querystring(After URL) not fro, path and body like http://127.0.0.1:8001/docs#/default/add_movies_add_movies_post  after that url there is signup id=3 that why sign_up:int=Query(..)
+
+
+# @app.get("/get_all_movies", response_model=List[MovieResponse])
+# def get_all_movies(signup_id:int=Query(...),db:Session=Depends(get_db),user: User = Depends(get_user)):
+#     check_user=check_signed_in(signup_id,db)
+#     return movie_obj.get_Allmovie_func(db)
+
 @app.get("/get_all_movies", response_model=List[MovieResponse])
-def get_all_movies(signup_id:int=Query(...),db:Session=Depends(get_db)):
-    check_user=check_signed_in(signup_id,db)
-    return movie_obj.get_Allmovie_func(db)
+def get_all_movies(user: User = Depends(user_check),db:Session=Depends(get_db)):
+     return movie_obj.get_Allmovie_func(db)
 
 # # @app.get("/get_movie_by-id",response_model=MovieResponse)
 # # def get_movie_by_id(movie_id:int,db:Session=Depends(get_db)):
@@ -296,90 +334,152 @@ def get_all_movies(signup_id:int=Query(...),db:Session=Depends(get_db)):
 # #         raise HTTPException(status_code=404, detail="no such movie ID found")
 # #     return movie_byID
 
+# @app.get("/get_movies_actorAge40_nationalityUSA",response_model=List[MovieResponseWithoutActorID])
+# def movies_actorAge40_nationalityUSA(signup_id:int=Query(...),db:Session=Depends(get_db),user: User = Depends(get_user)):
+#     check_user=check_signed_in(signup_id,db)
+#     return movie_obj.movies_havingActore40_nationalityUSA(db)
+
 @app.get("/get_movies_actorAge40_nationalityUSA",response_model=List[MovieResponseWithoutActorID])
-def movies_actorAge40_nationalityUSA(signup_id:int=Query(...),db:Session=Depends(get_db)):
-    check_user=check_signed_in(signup_id,db)
+def movies_actorAge40_nationalityUSA(db:Session=Depends(get_db),user: User = Depends(user_check)):
     return movie_obj.movies_havingActore40_nationalityUSA(db)
     
     
 
+# @app.get("/get_movie_by-id", response_model=MovieResponse)
+# def get_movie_by_id(signup_id:int=Query(...),movie_id: int=Query(...), db: Session = Depends(get_db),user: User = Depends(get_user)):
+#     check_user=check_signed_in(signup_id,db)
+#     return movie_obj.get_movie_BYID_func(db,movie_id)
+
 @app.get("/get_movie_by-id", response_model=MovieResponse)
-def get_movie_by_id(signup_id:int=Query(...),movie_id: int=Query(...), db: Session = Depends(get_db)):
-    check_user=check_signed_in(signup_id,db)
+def get_movie_by_id(movie_id: int=Query(...), db: Session = Depends(get_db),user: User = Depends(user_check)):
+    # check_user=check_signed_in(signup_id,db)
     return movie_obj.get_movie_BYID_func(db,movie_id)
     
+# @app.get("/get_actor_above50",response_model=List[ActorResponse])
+# def get_ActorByMovieID_Above50(signup_id:int=Query(...),movie_id:int=Query(...),db:Session=Depends(get_db),user: User = Depends(get_user)):
+#     check_user=check_signed_in(signup_id,db)
+#     return actor_obj.get_Actor_Above50_func(db,movie_id) 
+
 @app.get("/get_actor_above50",response_model=List[ActorResponse])
-def get_ActorByMovieID_Above50(signup_id:int=Query(...),movie_id:int=Query(...),db:Session=Depends(get_db)):
-    check_user=check_signed_in(signup_id,db)
+def get_ActorByMovieID_Above50(movie_id:int=Query(...),db:Session=Depends(get_db),user: User = Depends(user_check)):
     return actor_obj.get_Actor_Above50_func(db,movie_id) 
 
 
+# @app.post("/add_actors", response_model=ActorResponse)
+# def add_actor(signup_id:int,req:ActorRequest,db:Session=Depends(get_db),check_user:SignUp=Depends(check_signed_in),user: User = Depends(get_user)):
+#     return actor_obj.add_actor_func(db,req)
+
+# @app.post("/add_actors", response_model=ActorResponse)
+# def add_actor(signup_id:int,req:ActorRequest,db:Session=Depends(get_db),check_user:SignUp=Depends(check_signed_in),user: User = Depends(get_user)):
+#     return actor_obj.add_actor_func(db,req)
+
 @app.post("/add_actors", response_model=ActorResponse)
-def add_actor(signup_id:int,req:ActorRequest,db:Session=Depends(get_db),check_user:SignUp=Depends(check_signed_in)):
+def add_actor(req:ActorRequest,db:Session=Depends(get_db),user:dict=Depends(admin_check)):
     return actor_obj.add_actor_func(db,req)
-    
+
+
+# @app.get("/get_all_actors", response_model=List[ActorResponse])
+# def get_all_actors(signup_id:int=Query(...),db:Session=Depends(get_db),user: User = Depends(get_user)):
+#     check_user=check_signed_in(signup_id,db)
+#     return actor_obj.get_All_Actors_func(db)
+
 @app.get("/get_all_actors", response_model=List[ActorResponse])
-def get_all_actors(signup_id:int=Query(...),db:Session=Depends(get_db)):
-    check_user=check_signed_in(signup_id,db)
+def get_all_actors(db:Session=Depends(get_db),user: User = Depends(user_check)):
     return actor_obj.get_All_Actors_func(db)
 
+# @app.get("/get_all_actor_ofmovieID")
+# def get_all_actor_ofmovieID(signup_id:int=Query(...),movie_id: int=Query(...), db: Session = Depends(get_db),user: User = Depends(get_user)):
+#     check_user=check_signed_in(signup_id,db)
+#     return actor_obj.get_ALLactor_OfMovieID_func(db,movie_id)
+
 @app.get("/get_all_actor_ofmovieID")
-def get_all_actor_ofmovieID(signup_id:int=Query(...),movie_id: int=Query(...), db: Session = Depends(get_db)):
-    check_user=check_signed_in(signup_id,db)
+def get_all_actor_ofmovieID(movie_id: int=Query(...), db: Session = Depends(get_db),user: User = Depends(user_check)):
     return actor_obj.get_ALLactor_OfMovieID_func(db,movie_id)
 
+# @app.get("/get_actor_by-id",response_model=ActorResponse)
+# def get_by_id(signup_id:int=Query(...),actor_id:int=Query(...),db:Session=Depends(get_db),user: User = Depends(get_user)):
+#     check_user=check_signed_in(signup_id,db)
+#     return actor_obj.get_ALL_ActorByID_func(db,actor_id)
 
 @app.get("/get_actor_by-id",response_model=ActorResponse)
-def get_by_id(signup_id:int=Query(...),actor_id:int=Query(...),db:Session=Depends(get_db)):
-    check_user=check_signed_in(signup_id,db)
+def get_by_id(actor_id:int=Query(...),db:Session=Depends(get_db),user: User = Depends(user_check)):
     return actor_obj.get_ALL_ActorByID_func(db,actor_id)
 
+# @app.get("/get_actors_from_USA",response_model=List[ActorResponse])
+# def get_actors_from_USA(signup_id:int=Query(...),db:Session=Depends(get_db),user: User = Depends(get_user)):
+#     check_user=check_signed_in(signup_id,db)
+#     return actor_obj.get_Actor_FromUSA_func(db)
 
 @app.get("/get_actors_from_USA",response_model=List[ActorResponse])
-def get_actors_from_USA(signup_id:int=Query(...),db:Session=Depends(get_db)):
-    check_user=check_signed_in(signup_id,db)
+def get_actors_from_USA(db:Session=Depends(get_db),user: User = Depends(user_check)):
     return actor_obj.get_Actor_FromUSA_func(db)
 
+
 @app.put("/update_actor_name",response_model=ActorResponse)
-def update_actor_name(actor_id:int,req:updateActorRequest,db:Session=Depends(get_db)):
+def update_actor_name(actor_id:int,req:updateActorRequest,db:Session=Depends(get_db),user: User = Depends(user_check)):
     return actor_obj.Update_ActorName_func(db,actor_id,req)
 
 
-
+# @app.post("/add_nationality",response_model=NationalityResponse)
+# def add_nationality(signup_id:int,req:NationalityRequest,db:Session=Depends(get_db),check_user:SignUp=Depends(check_signed_in),user: User = Depends(get_user)):
+#     return nationality_obj.add_nationality(db,req)
 
 @app.post("/add_nationality",response_model=NationalityResponse)
-def add_nationality(signup_id:int,req:NationalityRequest,db:Session=Depends(get_db),check_user:SignUp=Depends(check_signed_in)):
+def add_nationality(req:NationalityRequest,db:Session=Depends(get_db),user:dict=Depends(admin_check)):
     return nationality_obj.add_nationality(db,req)
 
+# @app.get("/get_all_nationalities",response_model=List[NationalityResponse])
+# def get_all_nationalities(signup_id:int=Query(...),db:Session=Depends(get_db),user: User = Depends(get_user)):
+#     check_user=check_signed_in(signup_id,db)
+#     return nationality_obj.get_AllNationality_func(db)
+
 @app.get("/get_all_nationalities",response_model=List[NationalityResponse])
-def get_all_nationalities(signup_id:int=Query(...),db:Session=Depends(get_db)):
-    check_user=check_signed_in(signup_id,db)
+def get_all_nationalities(db:Session=Depends(get_db),user: User = Depends(user_check)):
     return nationality_obj.get_AllNationality_func(db)
 
+# @app.get("/get_nationality_by_id",response_model=NationalityResponse)
+# def get_nationality_by_id(signup_id:int=Query(...),nationality_id:int=Query(...) ,db:Session=Depends(get_db),user: User = Depends(get_user)):
+#     check_user=check_signed_in(signup_id,db)
+#     return nationality_obj.get_NationalityByID_func(db,nationality_id)
+    
 @app.get("/get_nationality_by_id",response_model=NationalityResponse)
-def get_nationality_by_id(signup_id:int=Query(...),nationality_id:int=Query(...) ,db:Session=Depends(get_db)):
-    check_user=check_signed_in(signup_id,db)
-    return nationality_obj.get_NationalityByID_func(db,nationality_id)
-    
+def get_nationality_by_id(nationality_id:int=Query(...) ,db:Session=Depends(get_db),user: User = Depends(user_check)):
+    return nationality_obj.get_NationalityByID_func(db,nationality_id)    
+
+# @app.post("/add_production_house",response_model=ProductionResponse)
+# def add_productionHouse(signup_id:int,req:ProductionRequest,db:Session=Depends(get_db),check_user:SignUp=Depends(check_signed_in),user: User = Depends(get_user)):
+#     return productionHouse_obj.add_productionHouse_func(db,req)
+
 @app.post("/add_production_house",response_model=ProductionResponse)
-def add_productionHouse(signup_id:int,req:ProductionRequest,db:Session=Depends(get_db),check_user:SignUp=Depends(check_signed_in)):
+def add_productionHouse(req:ProductionRequest,db:Session=Depends(get_db),user:dict=Depends(admin_check)):
     return productionHouse_obj.add_productionHouse_func(db,req)
-    
+
+# @app.get("/get_all_productionHouses",response_model=List[ProductionResponse])
+# def get_all_productionHouses(signup_id:int=Query(...),db:Session=Depends(get_db),user: User = Depends(get_user)):
+#     check_user=check_signed_in(signup_id,db)
+#     return productionHouse_obj.get_All_productionHouse_func(db)
+
 @app.get("/get_all_productionHouses",response_model=List[ProductionResponse])
-def get_all_productionHouses(signup_id:int=Query(...),db:Session=Depends(get_db)):
-    check_user=check_signed_in(signup_id,db)
+def get_all_productionHouses(db:Session=Depends(get_db),user: User = Depends(user_check)):
     return productionHouse_obj.get_All_productionHouse_func(db)
 
+# @app.get("/get_productonHouse_byID",response_model=ProductionResponse)
+# def get_productonHouse_byID(signup_id:int=Query(...),production_id:int=Query(...),db:Session=Depends(get_db),user: User = Depends(get_user)):
+#     check_user=check_signed_in(signup_id,db)
+#     return productionHouse_obj.get_ProductionHouse_byID(db,production_id)
+
 @app.get("/get_productonHouse_byID",response_model=ProductionResponse)
-def get_productonHouse_byID(signup_id:int=Query(...),production_id:int=Query(...),db:Session=Depends(get_db)):
-    check_user=check_signed_in(signup_id,db)
+def get_productonHouse_byID(production_id:int=Query(...),db:Session=Depends(get_db),user: User = Depends(user_check)):
     return productionHouse_obj.get_ProductionHouse_byID(db,production_id)
 
-@app.get("/search_productionHouse_byDetail",response_model=List[ProductionResponse])
-def search_productionHouse_byDetail(signup_id:int=Query(...),detail:str=Query(...),db:Session=Depends(get_db)):
-    check_user=check_signed_in(signup_id,db)
-    return productionHouse_obj.search_productionHouses_byDetail(db,detail)
+# @app.get("/search_productionHouse_byDetail",response_model=List[ProductionResponse])
+# def search_productionHouse_byDetail(signup_id:int=Query(...),detail:str=Query(...),db:Session=Depends(get_db),user: User = Depends(get_user)):
+#     check_user=check_signed_in(signup_id,db)
+#     return productionHouse_obj.search_productionHouses_byDetail(db,detail)
 
+@app.get("/search_productionHouse_byDetail",response_model=List[ProductionResponse])
+def search_productionHouse_byDetail(detail:str=Query(...),db:Session=Depends(get_db),user: User = Depends(user_check)):
+    return productionHouse_obj.search_productionHouses_byDetail(db,detail)
 
 # @app.post("/start_chat")
 # def start_chat(
@@ -475,7 +575,7 @@ def search_productionHouse_byDetail(signup_id:int=Query(...),detail:str=Query(..
 def start_chat(
     # signup_id: int,
     req: StartChatReqest,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),user: User = Depends(user_check)
 ):
     user=check_signin_byemail(req.email,db)
     # check_signed_in(signup_id, db)
@@ -526,7 +626,7 @@ def start_chat(
 def continue_chat(
     # signup_id: int,
     req: ContinueChatRequest,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),user: User = Depends(user_check)
 ):
     # check_signed_in(signup_id, db)
     user=check_signin_byemail(req.email,db)
@@ -578,7 +678,7 @@ def continue_chat(
     }
 
 @app.get("/chat/history/{email}")
-def get_chat_history(email: str, db: Session = Depends(get_db)):
+def get_chat_history(email: str, db: Session = Depends(get_db),user: User = Depends(user_check)):
     user = db.query(SignUP).filter(SignUP.email == email).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
@@ -627,7 +727,7 @@ def get_chat_history(email: str, db: Session = Depends(get_db)):
 #     }
 
 @app.get("/get_all_messages/{email}")
-def get_all_mssgs(email: EmailStr, db: Session = Depends(get_db)):
+def get_all_mssgs(email: EmailStr, db: Session = Depends(get_db),user: User = Depends(user_check)):
     user = db.query(SignUP).filter(SignUP.email == email).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
